@@ -2,10 +2,10 @@
 
 <img src="https://github.com/XAndromedaXR.png?size=300" width="140" alt="PORTHEON">
 
-# PORTHEON
+# PORTHEON ARC FIX
 
-### Every UFC on your PC. One app. Zero hassle.
-### Todos os UFC no seu PC. Um aplicativo. Sem dor de cabeça.
+### Fix for UFC 6 on ARC GPUs. Tested on ARC B580
+### Correção para UFC 6 em GPUs ARC. Testado na ARC B580.
 
 [![Latest release](https://img.shields.io/github/v/release/XAndromedaXR/PORTHEON?style=for-the-badge&color=111111&label=version)](https://github.com/XAndromedaXR/PORTHEON/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/XAndromedaXR/PORTHEON/total?style=for-the-badge&color=111111)](https://github.com/XAndromedaXR/PORTHEON/releases)
