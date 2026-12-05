@@ -1,0 +1,14 @@
+{
+  "file_format_version": "1.2.0",
+  "layer": {
+    "name": "VK_LAYER_PORTHEON_arc_fix",
+    "type": "GLOBAL",
+    "library_path": ".\\portheon_arcfix.dll",
+    "api_version": "1.3.0",
+    "implementation_version": "1",
+    "description": "PORTHEON Arc fix: UFC 6 giant compute shaders on Intel Arc (only acts in UFC 6*.exe)",
+    "disable_environment": {
+      "DISABLE_PORTHEON_ARC_FIX": "1"
+    }
+  }
+}

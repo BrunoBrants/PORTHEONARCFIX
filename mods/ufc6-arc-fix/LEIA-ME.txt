@@ -1,0 +1,25 @@
+PORTHEON Arc fix 1.9.9 - UFC 6 em placas Intel Arc
+==================================================
+
+Corrige as listras verticais e a imagem quebrada do UFC 6 (PORTHEON) em placas
+Intel Arc (testado na Arc B580, driver 32.0.101.9175). So age no processo do jogo
+("UFC 6*.exe"); outros jogos nao sao afetados.
+
+Requisitos
+- PORTHEON 7.4 com o UFC 6 (versao do jogo 01.005) ja abrindo.
+- Placa Intel Arc com driver atualizado.
+
+Instalacao
+1. Coloque esta pasta inteira em C:\PORTHEON\games\UFC6\mods\arc-fix
+   (os 6 arquivos precisam ficar juntos; o arcfix.ini e lido ao lado da DLL).
+2. Clique com o botao direito em instalar.ps1 > "Executar com o PowerShell".
+   Ele so registra a camada Vulkan para o seu usuario (nao precisa de administrador).
+3. Recomendado no C:\PORTHEON\games\UFC6\UFC6.ini (faca backup antes):
+      dlss=5
+      upscaler=2
+      render_scale=0
+   Isso usa o motor novo do PORTHEON com AMD FSR 3.1 (funciona na Arc).
+
+Primeiras lutas podem engasgar enquanto a placa compila os shaders; melhora depois.
+
+Desinstalar: execute desinstalar.ps1, ou enabled=0 no arcfix.ini.

@@ -1,0 +1,5 @@
+LIBRARY portheon_arcfix
+EXPORTS
+    vkNegotiateLoaderLayerInterfaceVersion
+    vkGetInstanceProcAddr
+    vkGetDeviceProcAddr
