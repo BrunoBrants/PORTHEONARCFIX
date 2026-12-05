@@ -1,81 +1,81 @@
-# PORTHEON Arc fix: UFC 6 em placas Intel Arc
+# PORTHEON Arc fix: UFC 6 on Intel Arc GPUs
 
-Camada Vulkan que corrige a imagem do UFC 6 rodando no PORTHEON (emulador baseado no KytyPS5) em placas **Intel Arc**. Sem ela, a luta aparece com listras verticais, blocos e iluminação quebrada nos lutadores, no chão e no octógono. Com ela, a imagem fica limpa.
+A Vulkan layer that fixes UFC 6's image when it runs through PORTHEON (an emulator based on KytyPS5) on **Intel Arc** graphics cards. Without it, fights show vertical stripes, blocks and broken lighting on the fighters, the floor and the octagon. With it, the image is clean.
 
-Testado na **Intel Arc B580** (driver 32.0.101.9175), PORTHEON 7.4, UFC 6 versão 01.005.
+Tested on an **Intel Arc B580** (driver 32.0.101.9175), PORTHEON 7.4, UFC 6 version 01.005.
 
-> Este repositório não contém nenhum arquivo do jogo nem do emulador. Você precisa ter a sua própria cópia do jogo, extraída legalmente do seu console.
+> This repository contains no game or emulator files. You need your own copy of the game, legally dumped from your own console.
 
-## O problema
+## The problem
 
-Na Arc, a iluminação do jogo saía com um padrão fixo: de cada 4 colunas de pixels, 3 ficavam iguais e a 4ª diferente. Isso gerava listras verticais por toda a cena 3D. Em placas AMD e NVIDIA a mesma cena aparece normal.
+On Arc, the game's lighting came out with a fixed pattern: in every group of 4 pixel columns, 3 matched and the 4th was different. This produced vertical stripes across the whole 3D scene. On AMD and NVIDIA cards the same scene looks normal.
 
-## A causa
+## The cause
 
-O shader de iluminação do jogo guarda, para cada pixel, um byte dizendo quais luzes o afetam. Para economizar leituras de memória, ele lê 4 bytes de uma vez (os 4 pixels vizinhos), mas só o 4º pixel de cada grupo faz essa leitura. Depois ele repassa o valor aos outros 3 com uma instrução do PS5 que troca dados entre pixels vizinhos (DPP `quad_perm`), que o emulador traduz para `subgroupShuffle` no Vulkan.
+The game's lighting shader stores, for each pixel, one byte saying which lights affect it. To save memory reads, it reads 4 bytes at once (the 4 neighbouring pixels), but only the 4th pixel of each group does that read. It then hands the value to the other 3 with a PS5 cross-pixel exchange instruction (DPP `quad_perm`), which the emulator translates to `subgroupShuffle` in Vulkan.
 
-Na Arc, esse repasse não chega aos 3 vizinhos. Só o 4º pixel recebe a iluminação certa, e daí sai uma coluna diferente a cada 4. O padrão aparece em 48 shaders do jogo.
+On Arc, that hand-off never reaches the 3 neighbours. Only the 4th pixel gets the right lighting, which gives one different column in every four. The pattern appears in 48 of the game's shaders.
 
-Como foi encontrado:
-1. Captura das imagens intermediárias de cada etapa do frame, para achar o passe em que as listras surgem (o de iluminação).
-2. Limpeza do histórico do anti-aliasing temporal a cada frame, provando que as listras nascem dentro do frame e não no acúmulo entre frames.
-3. Leitura do SPIR-V do shader de iluminação, onde a leitura só pelo pixel `índice & 3 == 3` casa exatamente com a assinatura das listras.
+How it was found:
+1. Capturing the intermediate images of every step of the frame, to find the pass where the stripes appear (the lighting pass).
+2. Clearing the temporal anti-aliasing history every frame, which proved the stripes are created within each frame and not by accumulation across frames.
+3. Reading the lighting shader's SPIR-V, where the read done only by the pixel with `index & 3 == 3` matches the stripe signature exactly.
 
-## A correção
+## The fix
 
-A camada intercepta `vkCreateShaderModule` e reescreve o SPIR-V antes de ele chegar ao driver. Ela procura a condição "só o 4º pixel lê" (`NOT(3 != (idx & 3))`) e troca por `true`, para que todo pixel faça a leitura sozinho. Os 4 pixels do grupo leem os mesmos 4 bytes, então o resultado é idêntico ao original, só que sem depender do repasse entre pixels.
+The layer intercepts `vkCreateShaderModule` and rewrites the SPIR-V before it reaches the driver. It looks for the "only the 4th pixel reads" condition (`NOT(3 != (idx & 3))`) and replaces it with `true`, so every pixel does the read itself. All 4 pixels of a group read the same 4 bytes, so the result is identical to the original, without relying on the cross-pixel hand-off.
 
-- Nada do jogo ou do emulador é alterado em disco: a troca acontece na memória, toda vez que o jogo inicia.
-- Os 48 shaders reescritos passam no `spirv-val`.
-- A camada só age em processos chamados `UFC 6*.exe`. Outros jogos não são afetados.
+- Nothing in the game or the emulator is changed on disk: the rewrite happens in memory every time the game starts.
+- All 48 rewritten shaders pass `spirv-val`.
+- The layer only acts on processes named `UFC 6*.exe`. Other games are not affected.
 
-## Instalação
+## Installation
 
-1. Extraia os arquivos para `C:\PORTHEON\games\UFC6\mods\arc-fix`. Os arquivos precisam ficar juntos, porque o `arcfix.ini` é lido ao lado da DLL.
-2. Clique com o botão direito em `instalar.ps1` e escolha "Executar com o PowerShell". Ele só registra a camada Vulkan para o seu usuário (não precisa de administrador). Se o Windows bloquear o script:
+A ready-to-use package (DLL + installer) is in [`release/PORTHEON-arcfix-UFC6.zip`](release/PORTHEON-arcfix-UFC6.zip).
+
+1. Extract the files to `C:\PORTHEON\games\UFC6\mods\arc-fix`. The files must stay together, because `arcfix.ini` is read from next to the DLL.
+2. Right-click `instalar.ps1` and choose "Run with PowerShell". It only registers the Vulkan layer for your user (no administrator needed). If Windows blocks the script:
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\instalar.ps1
    ```
-3. Recomendado: no `C:\PORTHEON\games\UFC6\UFC6.ini`, use o motor novo do PORTHEON com AMD FSR 3.1, que funciona na Arc:
+3. Recommended: in `C:\PORTHEON\games\UFC6\UFC6.ini`, use PORTHEON's new engine with AMD FSR 3.1, which works on Arc:
    ```ini
    dlss=5
    upscaler=2
    render_scale=0
    ```
-4. Abra o jogo pelo PORTHEON. Um `arcfix.log` aparece na pasta quando a camada carrega.
+4. Start the game through PORTHEON. An `arcfix.log` appears in the folder when the layer loads.
 
-As primeiras lutas podem engasgar enquanto a placa compila os shaders. Isso melhora nas partidas seguintes.
+The first fights may stutter while the card compiles shaders. This gets better in the following matches.
 
-## Desinstalar
+## Uninstall
 
-Execute `desinstalar.ps1`, ou coloque `enabled=0` no `arcfix.ini`. Também dá para desligar com a variável de ambiente `DISABLE_PORTHEON_ARC_FIX=1`.
+Run `desinstalar.ps1`, or set `enabled=0` in `arcfix.ini`. You can also turn it off with the environment variable `DISABLE_PORTHEON_ARC_FIX=1`.
 
-## Opções principais do `arcfix.ini`
+## Main `arcfix.ini` options
 
-| Opção | O que faz |
+| Option | What it does |
 |---|---|
-| `l3fix=1` | A correção das listras descrita acima |
-| `serialize=1` | Compila os pipelines um por vez (evita travamentos do driver em shaders gigantes) |
-| `no_cache=1` | Não usa o cache de pipelines do emulador |
-| `skip_fnv=0a6e2ad3` | Pula um shader de menu que deixava os menus lentos |
-| `enabled=0` | Desliga a camada inteira |
+| `l3fix=1` | The stripe fix described above |
+| `serialize=1` | Compiles pipelines one at a time (avoids driver crashes on giant shaders) |
+| `no_cache=1` | Does not use the emulator's pipeline cache |
+| `skip_fnv=0a6e2ad3` | Skips a menu shader that made the menus slow |
+| `enabled=0` | Turns the whole layer off |
 
-## Limitações
+## Limitations
 
-- Só testado na Arc B580. Outras Arc (A750, A770 etc.) devem se beneficiar, porque o defeito é o mesmo, mas não foram testadas.
-- Ainda não se sabe se a falha do repasse está no driver da Intel ou na tradução do emulador. A correção contorna o problema sem depender disso.
-- Feito para a versão 01.005 do jogo. Outras versões podem ter shaders diferentes.
+- Only tested on the Arc B580. Other Arc cards (A750, A770, etc.) should benefit, since the defect is the same, but they have not been tested.
+- It is still unknown whether the hand-off failure is in Intel's driver or in the emulator's translation. The fix works around it without depending on that.
+- Made for game version 01.005. Other versions may have different shaders.
 
-## Compilar
+## Building
 
-Precisa de um compilador MinGW-w64 (clang ou gcc) e dos headers do Vulkan (Vulkan-Headers ou Vulkan SDK):
+Requires a MinGW-w64 compiler (clang or gcc) and the Vulkan headers (Vulkan-Headers or the Vulkan SDK):
 
 ```
-clang -O2 -Wall -shared -o portheon_arcfix.dll src/arcfix_layer.c src/arcfix_layer.def -I <caminho>/Vulkan-Headers/include -static-libgcc -Wl,--kill-at -luser32
+clang -O2 -Wall -shared -o portheon_arcfix.dll src/arcfix_layer.c src/arcfix_layer.def -I <path>/Vulkan-Headers/include -static-libgcc -Wl,--kill-at -luser32
 ```
 
-A DLL pronta fica nas Releases do repositório.
+## License
 
-## Licença
-
-GPL-2.0, a mesma do PORTHEON (veja o `LICENSE` na raiz do repositório).
+GPL-2.0, the same as PORTHEON (see the `LICENSE` file at the repository root).
